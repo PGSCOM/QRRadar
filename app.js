@@ -6,7 +6,6 @@
 const video = document.getElementById("video");
 const canvas = document.getElementById("overlay");
 const ctx = canvas.getContext("2d");
-const stage = document.getElementById("stage");
 const estado = document.getElementById("estado");
 const form = document.getElementById("form");
 const input = document.getElementById("qr");
@@ -68,7 +67,6 @@ async function iniciarCamara() {
   );
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
-  stage.style.setProperty("--ar", video.videoWidth / video.videoHeight);
 }
 
 // ---------- Dibujo ----------
