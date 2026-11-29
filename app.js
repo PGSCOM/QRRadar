@@ -12,9 +12,73 @@ const form = document.getElementById("form");
 const input = document.getElementById("qr");
 
 const params = new URLSearchParams(location.search);
+const languageOverride = params.get("lang");
+const preferredLanguages = navigator.languages?.length ? navigator.languages : [navigator.language];
+let language = ["en", "es"].includes(languageOverride)
+  ? languageOverride
+  : preferredLanguages
+      .map((preferred) => preferred.split("-")[0].toLowerCase())
+      .find((preferred) => preferred === "en" || preferred === "es") || "es";
 let targets = params.getAll("qr").map((s) => s.trim()).filter(Boolean);
 const textoEtiqueta = params.has("texto") ? params.get("texto") : null;
+let statusPhase = "starting";
+let errorMessage = "";
 input.value = targets.join(", ");
+
+const text = {
+  es: {
+    title: "Resaltador de QR",
+    placeholder: "Valor del QR a destacar",
+    submit: "Destacar",
+    starting: "Iniciando…",
+    cameraUnavailable: "Este navegador no permite acceder a la cámara (¿falta HTTPS?).",
+    requestingCamera: "pidiendo cámara…",
+    detected: (count) => `QR detectado${count === 1 ? "" : "s"}`,
+    enterTarget: "escribe arriba el valor a destacar (o usa ?qr=VALOR)",
+    targetFound: "✔ objetivo encontrado",
+    targetMissing: "objetivo no visible",
+    error: "Error",
+  },
+  en: {
+    title: "QR Highlighter",
+    placeholder: "QR value to highlight",
+    submit: "Highlight",
+    starting: "Starting…",
+    cameraUnavailable: "This browser cannot access the camera (is HTTPS required?).",
+    requestingCamera: "requesting camera…",
+    detected: (count) => `QR code${count === 1 ? "" : "s"} detected`,
+    enterTarget: "enter a value above to highlight (or use ?qr=VALUE)",
+    targetFound: "✔ target found",
+    targetMissing: "target not visible",
+    error: "Error",
+  },
+};
+
+function aplicarIdioma() {
+  const traduccion = text[language];
+  document.documentElement.lang = language;
+  document.title = traduccion.title;
+  input.placeholder = traduccion.placeholder;
+  input.setAttribute("aria-label", traduccion.placeholder);
+  form.querySelector("button").textContent = traduccion.submit;
+  if (statusPhase === "error") {
+    setEstado(`${traduccion.error}: ${errorMessage}`, "error");
+  } else if (statusPhase === "starting") {
+    setEstado(traduccion.starting);
+  } else if (statusPhase === "camera") {
+    setEstado(`${language === "en" ? "Engine" : "Motor"}: ${motor} · ${traduccion.requestingCamera}`);
+  } else {
+    actualizarEstado(lastCodes.length, lastCodes.some((code) => targets.includes(code.rawValue.trim())));
+  }
+}
+
+function t(key, ...args) {
+  const value = text[language][key];
+  return typeof value === "function" ? value(...args) : value;
+}
+
+aplicarIdioma();
+setEstado(t("starting"));
 
 // Si el QR llega por URL, no hace falta la barra de entrada
 if (targets.length) document.querySelector("header").style.display = "none";
@@ -126,13 +190,14 @@ function dibujar(codes) {
 }
 
 function actualizarEstado(n, encontrado) {
-  const base = `Motor: ${motor} · ${n} QR detectado${n === 1 ? "" : "s"}`;
+  statusPhase = "ready";
+  const base = `${language === "en" ? "Engine" : "Motor"}: ${motor} · ${n} ${t("detected", n)}`;
   if (!targets.length) {
-    setEstado(`${base} · escribe arriba el valor a destacar (o usa ?qr=VALOR)`);
+    setEstado(`${base} · ${t("enterTarget")}`);
   } else if (encontrado) {
-    setEstado(`${base} · ✔ objetivo encontrado`, "ok");
+    setEstado(`${base} · ${t("targetFound")}`, "ok");
   } else {
-    setEstado(`${base} · objetivo no visible`);
+    setEstado(`${base} · ${t("targetMissing")}`);
   }
 }
 
@@ -184,14 +249,17 @@ form.addEventListener("submit", (e) => {
 (async function main() {
   try {
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("Este navegador no permite acceder a la cámara (¿falta HTTPS?).");
+      throw new Error(t("cameraUnavailable"));
     }
     const detector = await crearDetector();
-    setEstado(`Motor: ${motor} · pidiendo cámara…`);
+    statusPhase = "camera";
+    setEstado(`${language === "en" ? "Engine" : "Motor"}: ${motor} · ${t("requestingCamera")}`);
     await iniciarCamara();
     actualizarEstado(0, false);
     arrancarBucle(detector);
   } catch (err) {
-    setEstado(`Error: ${err.message || err}`, "error");
+    errorMessage = err.message || String(err);
+    statusPhase = "error";
+    setEstado(`${t("error")}: ${errorMessage}`, "error");
   }
 })();
