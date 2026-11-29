@@ -11,8 +11,9 @@ https://pgscom.github.io/QRRadar/?qr=VALUE&lang=en
 ```
 
 - `?qr=VALUE` → exact QR code value to highlight. It can be repeated: `?qr=A&qr=B`.
+- `?texto=TEXT` → optional text displayed above the highlighted QR; if omitted, the QR contents are shown as before.
 - The interface language is selected automatically from browser preferences (English or Spanish; Spanish is the fallback). Override it with `?lang=en` or `?lang=es`.
-- Encode values containing spaces or symbols with `encodeURIComponent`.
+- Encode values containing spaces or symbols (including `texto`) with `encodeURIComponent`.
 - You can also enter a value in the text field; the URL updates without reloading.
 - `?motor=polyfill` forces the polyfill, even in browsers with native `BarcodeDetector`.
 - Camera access requires HTTPS or `localhost`.

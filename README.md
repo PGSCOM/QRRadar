@@ -11,8 +11,9 @@ https://pgscom.github.io/QRRadar/?qr=VALOR
 ```
 
 - `?qr=VALOR` → valor exacto del QR a destacar. Se puede repetir: `?qr=A&qr=B`.
+- `?texto=TEXTO` → texto opcional que aparece sobre el QR destacado; si se omite, se muestra el contenido del QR como antes.
 - El idioma se elige automáticamente según las preferencias del navegador (inglés o español; por defecto, español). Puedes forzarlo con `?lang=en` o `?lang=es`.
-- Si el valor lleva espacios o símbolos, codifícalo (`encodeURIComponent`).
+- Si un valor lleva espacios o símbolos, codifícalo (`encodeURIComponent`).
 - También puedes escribirlo en el cuadro de texto de arriba; actualiza la URL sin recargar.
 - `?motor=polyfill` fuerza el polyfill (para probarlo en un navegador con `BarcodeDetector` nativo).
 - La cámara requiere HTTPS o `localhost`.

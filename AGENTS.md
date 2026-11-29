@@ -12,7 +12,7 @@ Página estática (`qr-id`) que abre la cámara, detecta varios QR a la vez y re
 ## Reglas
 - Sin framework, sin bundler, sin `package.json`, sin paso de build. Debe servirse tal cual.
 - Motor por defecto: `BarcodeDetector` nativo; si no existe o no soporta `qr_code`, polyfill `barcode-detector` cargado desde jsDelivr. `?motor=polyfill` fuerza el polyfill.
-- Parámetros de URL: `qr` (repetible) y `motor`. Si hay `qr`, la barra superior se oculta.
+- Parámetros de URL: `qr` (repetible), `motor` y `texto` (opcional). Si hay `qr`, la barra superior se oculta.
 - Coordenadas: el canvas tiene la resolución nativa del vídeo y se escala por CSS; no usar `object-fit`.
 - La cámara exige HTTPS o `localhost`.
 - El polyfill requiere conexión a internet; la interfaz se ofrece en español e inglés y los comentarios se escriben en español.
