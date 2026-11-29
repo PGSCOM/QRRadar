@@ -15,6 +15,9 @@ const params = new URLSearchParams(location.search);
 let targets = params.getAll("qr").map((s) => s.trim()).filter(Boolean);
 input.value = targets.join(", ");
 
+// Si el QR llega por URL, no hace falta la barra de entrada
+if (targets.length) document.querySelector("header").hidden = true;
+
 let motor = "";
 let lastCodes = [];
 let lastSeen = 0;
