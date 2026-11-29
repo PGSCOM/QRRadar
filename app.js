@@ -1,5 +1,6 @@
 // Resaltador de QR
 // - Parámetro de URL: ?qr=VALOR (se puede repetir: ?qr=A&qr=B)
+// - Parámetro opcional: ?texto=TEXTO cambia la etiqueta del QR destacado.
 // - Motor por defecto: BarcodeDetector nativo; si no existe, polyfill local (vendor/).
 // - ?motor=polyfill fuerza el polyfill (útil para probarlo).
 
@@ -12,6 +13,7 @@ const input = document.getElementById("qr");
 
 const params = new URLSearchParams(location.search);
 let targets = params.getAll("qr").map((s) => s.trim()).filter(Boolean);
+const textoEtiqueta = params.has("texto") ? params.get("texto") : null;
 input.value = targets.join(", ");
 
 // Si el QR llega por URL, no hace falta la barra de entrada
@@ -100,7 +102,8 @@ function dibujar(codes) {
       ctx.lineJoin = "round";
       ctx.stroke();
 
-      const texto = c.rawValue.length > 40 ? c.rawValue.slice(0, 37) + "…" : c.rawValue;
+      const texto =
+        textoEtiqueta ?? (c.rawValue.length > 40 ? c.rawValue.slice(0, 37) + "…" : c.rawValue);
       const fuente = Math.max(16, canvas.width / 45);
       ctx.font = `600 ${fuente}px system-ui, sans-serif`;
       const x = Math.min(...pts.map((p) => p.x));
