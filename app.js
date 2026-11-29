@@ -42,11 +42,7 @@ async function crearDetector() {
     }
   }
 
-  const mod = await import("./vendor/barcode-detector/ponyfill.js");
-  const wasm = new URL("./vendor/barcode-detector/zxing_reader.wasm", import.meta.url).href;
-  mod.setZXingModuleOverrides({
-    locateFile: (ruta, prefijo) => (ruta.endsWith(".wasm") ? wasm : prefijo + ruta),
-  });
+  const mod = await import("https://cdn.jsdelivr.net/npm/barcode-detector@3.2.5/dist/es/ponyfill.js");
   motor = "polyfill";
   return new mod.BarcodeDetector({ formats: ["qr_code"] });
 }
