@@ -7,17 +7,15 @@ Página estática (`qr-id`) que abre la cámara, detecta varios QR a la vez y re
 - `index.html`: marcado mínimo (cabecera con formulario, `<video>` + `<canvas>`, pie de estado).
 - `app.js`: toda la lógica (módulo ES, sin dependencias de build).
 - `style.css`: estilos.
-- `vendor/barcode-detector/`: polyfill `barcode-detector` + `zxing_reader.wasm` en local.
-- `README.md`: uso y despliegue.
+- `README.md` y `README.en.md`: uso y despliegue en español e inglés.
 
 ## Reglas
 - Sin framework, sin bundler, sin `package.json`, sin paso de build. Debe servirse tal cual.
-- Motor por defecto: `BarcodeDetector` nativo; si no existe o no soporta `qr_code`, polyfill de `vendor/`. `?motor=polyfill` fuerza el polyfill.
+- Motor por defecto: `BarcodeDetector` nativo; si no existe o no soporta `qr_code`, polyfill `barcode-detector` cargado desde jsDelivr. `?motor=polyfill` fuerza el polyfill.
 - Parámetros de URL: `qr` (repetible) y `motor`. Si hay `qr`, la barra superior se oculta.
 - Coordenadas: el canvas tiene la resolución nativa del vídeo y se escala por CSS; no usar `object-fit`.
 - La cámara exige HTTPS o `localhost`.
-- No tocar los archivos de `vendor/` a mano; se actualizan copiando desde los paquetes npm (ver README).
-- Textos de interfaz y comentarios en español.
+- El polyfill requiere conexión a internet; la interfaz se ofrece en español e inglés y los comentarios se escriben en español.
 
 ## Probar
 Servir en local con una sola línea:
