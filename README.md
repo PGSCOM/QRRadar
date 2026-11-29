@@ -1,2 +1,21 @@
-# QRRadar
-Escáner web que detecta varios QR con la cámara y resalta el que coincide con el valor de la URL (?qr=VALOR). Usa BarcodeDetector nativo con polyfill zxing-wasm.
+# Resaltador de QR
+
+Página estática que abre la cámara, detecta **todos los QR** que ve y marca en verde el que coincide con el valor que le pases por la URL.
+
+## Uso
+
+```
+https://pgscom.github.io/QRRadar/?qr=VALOR
+```
+
+- `?qr=VALOR` → valor exacto del QR a destacar. Se puede repetir: `?qr=A&qr=B`.
+- Si el valor lleva espacios o símbolos, codifícalo (`encodeURIComponent`).
+- También puedes escribirlo en el cuadro de texto de arriba; actualiza la URL sin recargar.
+- `?motor=polyfill` fuerza el polyfill (para probarlo en un navegador con `BarcodeDetector` nativo).
+
+Los QR detectados que no coinciden se dibujan con un contorno naranja fino.
+
+## Motor de detección
+
+1. **`BarcodeDetector` nativo** del navegador, si existe y soporta `qr_code`.
+2. Si no, **`barcode-detector`** (polyfill basado en zxing-cpp / WASM), incluido en `vendor/barcode-detector/`. No depende de ningún CDN.

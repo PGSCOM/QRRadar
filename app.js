@@ -1,0 +1,197 @@
+// Resaltador de QR
+// - Parámetro de URL: ?qr=VALOR (se puede repetir: ?qr=A&qr=B)
+// - Motor por defecto: BarcodeDetector nativo; si no existe, polyfill local (vendor/).
+// - ?motor=polyfill fuerza el polyfill (útil para probarlo).
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("overlay");
+const ctx = canvas.getContext("2d");
+const stage = document.getElementById("stage");
+const estado = document.getElementById("estado");
+const form = document.getElementById("form");
+const input = document.getElementById("qr");
+
+const params = new URLSearchParams(location.search);
+let targets = params.getAll("qr").map((s) => s.trim()).filter(Boolean);
+input.value = targets.join(", ");
+
+let motor = "";
+let lastCodes = [];
+let lastSeen = 0;
+const HOLD_MS = 200; // mantiene el marcado un instante para evitar parpadeos
+
+function setEstado(texto, clase = "") {
+  estado.textContent = texto;
+  estado.className = clase;
+}
+
+// ---------- Selección de motor ----------
+
+async function crearDetector() {
+  const forzarPolyfill = params.get("motor") === "polyfill";
+
+  if (!forzarPolyfill && "BarcodeDetector" in window) {
+    try {
+      const formatos = await window.BarcodeDetector.getSupportedFormats();
+      if (formatos.includes("qr_code")) {
+        motor = "nativo";
+        return new window.BarcodeDetector({ formats: ["qr_code"] });
+      }
+    } catch (_) {
+      /* cae al polyfill */
+    }
+  }
+
+  const mod = await import("./vendor/barcode-detector/ponyfill.js");
+  const wasm = new URL("./vendor/barcode-detector/zxing_reader.wasm", import.meta.url).href;
+  mod.setZXingModuleOverrides({
+    locateFile: (ruta, prefijo) => (ruta.endsWith(".wasm") ? wasm : prefijo + ruta),
+  });
+  motor = "polyfill";
+  return new mod.BarcodeDetector({ formats: ["qr_code"] });
+}
+
+// ---------- Cámara ----------
+
+async function iniciarCamara() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: {
+      facingMode: { ideal: "environment" },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+    },
+  });
+  video.srcObject = stream;
+  await video.play();
+  await new Promise((ok) =>
+    video.videoWidth ? ok() : video.addEventListener("loadedmetadata", ok, { once: true })
+  );
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  stage.style.setProperty("--ar", video.videoWidth / video.videoHeight);
+}
+
+// ---------- Dibujo ----------
+
+function trazarPoligono(puntos) {
+  ctx.beginPath();
+  puntos.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  ctx.closePath();
+}
+
+function dibujar(codes) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const grosor = Math.max(2, canvas.width / 320);
+  let encontrado = false;
+
+  // Primero los demás, para que el objetivo quede siempre encima
+  const esObjetivo = (c) => targets.includes(c.rawValue.trim());
+  const ordenados = [...codes].sort((a, b) => esObjetivo(a) - esObjetivo(b));
+
+  for (const c of ordenados) {
+    const pts = c.cornerPoints;
+    if (!pts || pts.length < 3) continue;
+
+    if (esObjetivo(c)) {
+      encontrado = true;
+      trazarPoligono(pts);
+      ctx.fillStyle = "rgba(0, 230, 118, 0.28)";
+      ctx.fill();
+      ctx.lineWidth = grosor * 2;
+      ctx.strokeStyle = "#00e676";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+
+      const texto = c.rawValue.length > 40 ? c.rawValue.slice(0, 37) + "…" : c.rawValue;
+      const fuente = Math.max(16, canvas.width / 45);
+      ctx.font = `600 ${fuente}px system-ui, sans-serif`;
+      const x = Math.min(...pts.map((p) => p.x));
+      const y = Math.min(...pts.map((p) => p.y)) - fuente * 0.6;
+      const ancho = ctx.measureText(texto).width + fuente;
+      ctx.fillStyle = "#00e676";
+      ctx.fillRect(x, y - fuente, ancho, fuente * 1.4);
+      ctx.fillStyle = "#031a0b";
+      ctx.fillText(texto, x + fuente / 2, y + fuente * 0.1);
+    } else {
+      trazarPoligono(pts);
+      ctx.lineWidth = grosor;
+      ctx.strokeStyle = "#ffb300";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+    }
+  }
+
+  actualizarEstado(codes.length, encontrado);
+}
+
+function actualizarEstado(n, encontrado) {
+  const base = `Motor: ${motor} · ${n} QR detectado${n === 1 ? "" : "s"}`;
+  if (!targets.length) {
+    setEstado(`${base} · escribe arriba el valor a destacar (o usa ?qr=VALOR)`);
+  } else if (encontrado) {
+    setEstado(`${base} · ✔ objetivo encontrado`, "ok");
+  } else {
+    setEstado(`${base} · objetivo no visible`);
+  }
+}
+
+// ---------- Bucle de detección ----------
+
+function arrancarBucle(detector) {
+  let ocupado = false;
+  let ultimo = 0;
+
+  async function tick(ahora) {
+    requestAnimationFrame(tick);
+    if (ocupado || ahora - ultimo < 80 || video.readyState < 2) return;
+    ocupado = true;
+    ultimo = ahora;
+    try {
+      const codes = await detector.detect(video);
+      if (codes.length) {
+        lastCodes = codes;
+        lastSeen = ahora;
+        dibujar(codes);
+      } else if (ahora - lastSeen > HOLD_MS) {
+        lastCodes = [];
+        dibujar([]);
+      }
+    } catch (_) {
+      /* fotograma fallido: se ignora y se sigue */
+    } finally {
+      ocupado = false;
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+// ---------- Formulario: cambia el objetivo sin recargar ----------
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const valor = input.value.trim();
+  targets = valor ? [valor] : [];
+  const url = new URL(location.href);
+  url.searchParams.delete("qr");
+  if (valor) url.searchParams.set("qr", valor);
+  history.replaceState(null, "", url);
+  dibujar(lastCodes);
+});
+
+// ---------- Inicio ----------
+
+(async function main() {
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error("Este navegador no permite acceder a la cámara (¿falta HTTPS?).");
+    }
+    const detector = await crearDetector();
+    setEstado(`Motor: ${motor} · pidiendo cámara…`);
+    await iniciarCamara();
+    actualizarEstado(0, false);
+    arrancarBucle(detector);
+  } catch (err) {
+    setEstado(`Error: ${err.message || err}`, "error");
+  }
+})();
